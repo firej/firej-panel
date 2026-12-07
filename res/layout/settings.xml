@@ -1,0 +1,53 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:padding="24dp" android:orientation="vertical" android:focusableInTouchMode="true">
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="Настройки панели" android:textAppearance="?android:attr/textAppearanceLarge"/>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="20dp" android:text="Стартовая страница" android:labelFor="@+id/start_url"/>
+        <EditText android:id="@id/start_url" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:singleLine="true" android:inputType="textUri" android:imeOptions="actionNext"/>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="12dp" android:text="Время до выключения экрана, с" android:labelFor="@+id/seconds"/>
+        <EditText android:id="@id/seconds" android:layout_width="144dp" android:layout_height="wrap_content"
+            android:singleLine="true" android:inputType="number" android:imeOptions="actionDone"/>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="12dp" android:text="Чувствительность пробуждения"/>
+        <RadioGroup android:id="@+id/sensitivity" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:orientation="horizontal">
+            <RadioButton android:id="@+id/low" android:text="Низкая" android:layout_width="wrap_content" android:layout_height="48dp"/>
+            <RadioButton android:id="@+id/normal" android:text="Обычная" android:layout_width="wrap_content" android:layout_height="48dp"/>
+            <RadioButton android:id="@+id/high" android:text="Высокая" android:layout_width="wrap_content" android:layout_height="48dp"/>
+        </RadioGroup>
+        <CheckBox android:id="@+id/boot" android:layout_width="wrap_content" android:layout_height="48dp" android:text="Открывать панель после перезагрузки"/>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Дневная яркость, %" android:labelFor="@+id/day_brightness"/>
+        <EditText android:id="@id/day_brightness" android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:hint="" android:inputType="number"/>
+        <CheckBox android:id="@+id/schedule" android:layout_width="wrap_content" android:layout_height="48dp" android:text="Ночной режим по расписанию"/>
+        <LinearLayout android:id="@+id/night_fields" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+            <Button android:id="@+id/night_start" android:layout_width="wrap_content" android:layout_height="wrap_content" android:saveEnabled="false"/>
+            <Button android:id="@+id/day_start" android:layout_width="wrap_content" android:layout_height="wrap_content" android:saveEnabled="false"/>
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Ночная яркость, %" android:labelFor="@+id/night_brightness"/>
+        <EditText android:id="@id/night_brightness" android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:hint="" android:inputType="number"/>
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Время до выключения ночью, с" android:labelFor="@+id/night_seconds"/>
+        <EditText android:id="@id/night_seconds" android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:hint="" android:inputType="number"/>
+        </LinearLayout>
+        <CheckBox android:id="@+id/mqtt" android:layout_width="wrap_content" android:layout_height="48dp" android:text="Включить MQTT"/>
+        <LinearLayout android:id="@+id/mqtt_fields" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+            <TextView android:id="@+id/topic" android:layout_width="match_parent" android:layout_height="wrap_content" android:textIsSelectable="true"/>
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Адрес MQTT-брокера" android:labelFor="@+id/broker"/>
+        <EditText android:id="@id/broker" android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:hint="mqtt://192.168.1.10:1883 или mqtts://host:8883" android:inputType="textUri"/>
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Имя пользователя (если требуется)" android:labelFor="@+id/mqtt_user"/>
+        <EditText android:id="@id/mqtt_user" android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:hint="" android:inputType="textNoSuggestions"/>
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Пароль" android:labelFor="@+id/mqtt_password"/>
+        <EditText android:id="@id/mqtt_password" android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:hint="" android:inputType="textPassword"/>
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="16dp" android:gravity="end" android:orientation="horizontal">
+            <Button android:id="@+id/cancel" style="?android:attr/borderlessButtonStyle" android:text="Отмена"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+            <Button android:id="@+id/save" android:text="Сохранить"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>
