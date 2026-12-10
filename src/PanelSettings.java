@@ -28,6 +28,8 @@ final class PanelSettings {
     }
     boolean boot() { return prefs.getBoolean("boot", true); }
     boolean schedule() { return prefs.getBoolean("schedule", true); }
+    boolean systemBrightness() { return prefs.getBoolean("systemBrightness", false); }
+    boolean smoothSleep() { return prefs.getBoolean("smoothSleep", true); }
     int dayStart() { return prefs.getInt("dayStart", 7 * 60); }
     int nightStart() { return prefs.getInt("nightStart", 23 * 60); }
     int dayBrightness() { return prefs.getInt("dayBrightness", 70); }
@@ -50,9 +52,10 @@ final class PanelSettings {
     String password() { return prefs.getString("mqttPassword", ""); }
     void save(String url, int seconds, Sensitivity sensitivity, boolean boot, boolean schedule,
               int dayStart, int nightStart, int dayBrightness, int nightBrightness, int nightSeconds,
-              boolean mqtt, String broker, String user, String password) {
+              boolean systemBrightness, boolean smoothSleep, boolean mqtt, String broker, String user, String password) {
         prefs.edit().putString("url", url).putInt("seconds", seconds)
                 .putString("sensitivity", sensitivity.name()).putBoolean("boot", boot)
+                .putBoolean("systemBrightness", systemBrightness).putBoolean("smoothSleep", smoothSleep)
                 .putBoolean("schedule", schedule).putInt("dayStart", dayStart).putInt("nightStart", nightStart)
                 .putInt("dayBrightness", dayBrightness).putInt("nightBrightness", nightBrightness)
                 .putInt("nightSeconds", nightSeconds).putBoolean("mqttEnabled", mqtt)

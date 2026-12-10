@@ -1,0 +1,46 @@
+name: Publish Android release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Verify the signed APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          apk=release/firej-panel.apk
+          "$sdk/apksigner" verify --min-sdk-version 28 --max-sdk-version 28 --print-certs "$apk" > "$RUNNER_TEMP/cert.txt"
+          grep -Fxq 'Signer #1 certificate SHA-256 digest: 99a95b9c882d53c7d01e6594bb2c6c970254840e00819543dda58549ea07330b' "$RUNNER_TEMP/cert.txt"
+          "$sdk/aapt" dump badging "$apk" > "$RUNNER_TEMP/apk.txt"
+          python3 - <<'PY'
+          from pathlib import Path
+          import os, xml.etree.ElementTree as ET
+          manifest = ET.parse("AndroidManifest.xml").getroot()
+          android = "{http://schemas.android.com/apk/res/android}"
+          version = manifest.attrib[android + "versionName"]
+          code = manifest.attrib[android + "versionCode"]
+          package = manifest.attrib["package"]
+          badging = Path(os.environ["RUNNER_TEMP"], "apk.txt").read_text().splitlines()[0]
+          expected = f"package: name='{package}' versionCode='{code}' versionName='{version}'"
+          if not badging.startswith(expected) or package != "org.firej.kabinet" or os.environ["GITHUB_REF_NAME"] != "v" + version:
+              raise SystemExit("APK, manifest and release tag must match")
+          PY
+
+      - name: Publish release and APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" release/firej-panel.apk \
+            --verify-tag --title "firej-panel ${GITHUB_REF_NAME#v}" --notes-from-tag

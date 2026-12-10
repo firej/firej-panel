@@ -26,6 +26,8 @@ public class PanelActivity extends Activity {
     private Uri startPage;
     private WebView web;
     private PanelBrowser browser;
+    private ScreenDimmer dimmer;
+    private ScreenTimer timer;
     private final Handler main = new Handler();
     private boolean temporaryPage;
     private final Runnable goHome = () -> {
@@ -34,7 +36,7 @@ public class PanelActivity extends Activity {
     };
     private final BroadcastReceiver update = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
-            applyBrightness();
+            dimmer.applyBrightness();
             if (!PanelService.UPDATE.equals(intent.getAction())) return;
             if (intent.getBooleanExtra("reload", false)) browser.reload();
             String url = intent.getStringExtra("page");
@@ -46,14 +48,6 @@ public class PanelActivity extends Activity {
             }
         }
     };
-    private void applyBrightness() {
-        WindowManager.LayoutParams params = getWindow().getAttributes();
-        float value = settings.brightness() / 100f;
-        if (value != params.screenBrightness) {
-            params.screenBrightness = value;
-            getWindow().setAttributes(params);
-        }
-    }
     private boolean askedForCamera;
     private boolean askedForAdmin;
     private boolean monitoring;
@@ -71,6 +65,8 @@ public class PanelActivity extends Activity {
         web.getSettings().setAllowFileAccess(false);
         web.getSettings().setAllowContentAccess(false);
         FrameLayout panel = new FrameLayout(this);
+        timer = ((PanelApplication) getApplication()).screenTimer;
+        dimmer = new ScreenDimmer(getWindow(), panel, settings);
         panel.addView(web);
         TextView status = new TextView(this);
         status.setText("Жду Home Assistant…");
@@ -120,7 +116,8 @@ public class PanelActivity extends Activity {
 
     @Override public void onResume() {
         super.onResume();
-        applyBrightness();
+        timer.interact();
+        timer.observe(dimmer);
         String url = settings.startUrl();
         if (!url.equals(startPage.toString())) {
             startPage = Uri.parse(url);
@@ -153,9 +150,15 @@ public class PanelActivity extends Activity {
 
     @Override public boolean dispatchTouchEvent(MotionEvent event) {
         if (monitoring && event.getActionMasked() == MotionEvent.ACTION_DOWN) {
-            startService(new Intent(this, PanelService.class));
+            timer.interact();
         }
         return super.dispatchTouchEvent(event);
+    }
+
+    @Override protected void onPause() {
+        timer.observe(null);
+        dimmer.pause();
+        super.onPause();
     }
 
     @Override protected void onUserLeaveHint() {

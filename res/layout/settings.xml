@@ -20,14 +20,16 @@
             <RadioButton android:id="@+id/normal" android:text="Обычная" android:layout_width="wrap_content" android:layout_height="48dp"/>
             <RadioButton android:id="@+id/high" android:text="Высокая" android:layout_width="wrap_content" android:layout_height="48dp"/>
         </RadioGroup>
+        <CheckBox android:id="@+id/smooth_sleep" android:layout_width="wrap_content" android:layout_height="48dp" android:text="Плавно гасить экран"/>
         <CheckBox android:id="@+id/boot" android:layout_width="wrap_content" android:layout_height="48dp" android:text="Открывать панель после перезагрузки"/>
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Дневная яркость, %" android:labelFor="@+id/day_brightness"/>
+        <CheckBox android:id="@+id/system_brightness" android:layout_width="wrap_content" android:layout_height="48dp" android:text="Яркость как в Android"/>
+        <TextView android:id="@+id/day_brightness_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Дневная яркость, %" android:labelFor="@+id/day_brightness"/>
         <EditText android:id="@id/day_brightness" android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:hint="" android:inputType="number"/>
         <CheckBox android:id="@+id/schedule" android:layout_width="wrap_content" android:layout_height="48dp" android:text="Ночной режим по расписанию"/>
         <LinearLayout android:id="@+id/night_fields" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
             <Button android:id="@+id/night_start" android:layout_width="wrap_content" android:layout_height="wrap_content" android:saveEnabled="false"/>
             <Button android:id="@+id/day_start" android:layout_width="wrap_content" android:layout_height="wrap_content" android:saveEnabled="false"/>
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Ночная яркость, %" android:labelFor="@+id/night_brightness"/>
+            <TextView android:id="@+id/night_brightness_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Ночная яркость, %" android:labelFor="@+id/night_brightness"/>
         <EditText android:id="@id/night_brightness" android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:hint="" android:inputType="number"/>
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Время до выключения ночью, с" android:labelFor="@+id/night_seconds"/>
         <EditText android:id="@id/night_seconds" android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:hint="" android:inputType="number"/>

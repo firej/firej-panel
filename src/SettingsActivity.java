@@ -35,6 +35,8 @@ public class SettingsActivity extends Activity {
             field(R.id.day_brightness).setText(String.valueOf(settings.dayBrightness()));
             field(R.id.night_brightness).setText(String.valueOf(settings.nightBrightness()));
             field(R.id.night_seconds).setText(String.valueOf(settings.nightSeconds()));
+            check(R.id.system_brightness).setChecked(settings.systemBrightness());
+            check(R.id.smooth_sleep).setChecked(settings.smoothSleep());
             check(R.id.boot).setChecked(settings.boot());
             check(R.id.schedule).setChecked(settings.schedule());
             check(R.id.mqtt).setChecked(settings.mqttEnabled());
@@ -49,12 +51,23 @@ public class SettingsActivity extends Activity {
         }
         android.widget.TextView topic = findViewById(R.id.topic);
         topic.setText("Топик планшета   firej-panel/" + PanelMqtt.deviceId(this));
+        CheckBox system = check(R.id.system_brightness);
+        system.setOnCheckedChangeListener((box, enabled) -> showProfileBrightness(!enabled));
+        showProfileBrightness(!system.isChecked());
         bindGroup(R.id.schedule, R.id.night_fields);
         bindGroup(R.id.mqtt, R.id.mqtt_fields);
         bindTime(true);
         bindTime(false);
         findViewById(R.id.cancel).setOnClickListener(v -> finish());
         findViewById(R.id.save).setOnClickListener(v -> save());
+    }
+
+    private void showProfileBrightness(boolean show) {
+        int visibility = show ? View.VISIBLE : View.GONE;
+        findViewById(R.id.day_brightness_label).setVisibility(visibility);
+        field(R.id.day_brightness).setVisibility(visibility);
+        findViewById(R.id.night_brightness_label).setVisibility(visibility);
+        field(R.id.night_brightness).setVisibility(visibility);
     }
 
     private void bindGroup(int toggle, int group) {
@@ -106,14 +119,15 @@ public class SettingsActivity extends Activity {
         }
         int seconds = positive(R.id.seconds, Integer.MAX_VALUE);
         if (seconds == 0) return;
-        int brightness = positive(R.id.day_brightness, 100);
+        boolean system = check(R.id.system_brightness).isChecked();
+        int brightness = system ? settings.dayBrightness() : positive(R.id.day_brightness, 100);
         if (brightness == 0) return;
         boolean schedule = check(R.id.schedule).isChecked();
         if (schedule && dayStart == nightStart) {
             android.widget.Toast.makeText(this, "Выберите разное время начала дня и ночи", 1).show();
             return;
         }
-        int nightBrightness = schedule ? positive(R.id.night_brightness, 100) : settings.nightBrightness();
+        int nightBrightness = schedule && !system ? positive(R.id.night_brightness, 100) : settings.nightBrightness();
         if (nightBrightness == 0) return;
         int nightSeconds = schedule ? positive(R.id.night_seconds, Integer.MAX_VALUE) : settings.nightSeconds();
         if (nightSeconds == 0) return;
@@ -131,7 +145,7 @@ public class SettingsActivity extends Activity {
         if (checked == R.id.low) level = PanelSettings.Sensitivity.LOW;
         if (checked == R.id.high) level = PanelSettings.Sensitivity.HIGH;
         settings.save(url, seconds, level, check(R.id.boot).isChecked(), schedule, dayStart, nightStart,
-                brightness, nightBrightness, nightSeconds, mqtt, broker, text(R.id.mqtt_user),
+                brightness, nightBrightness, nightSeconds, system, check(R.id.smooth_sleep).isChecked(), mqtt, broker, text(R.id.mqtt_user),
                 field(R.id.mqtt_password).getText().toString());
         finish();
     }

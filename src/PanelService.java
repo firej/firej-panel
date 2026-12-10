@@ -11,7 +11,8 @@ public class PanelService extends Service {
     static final String INTERNAL_PERMISSION = "org.firej.kabinet.INTERNAL";
     private PanelMqtt mqtt;
     private boolean night;
-    private long activeSince, holdUntil;
+    private long holdUntil;
+    private ScreenTimer timer;
     private PanelSettings settings;
     private final Handler main = new Handler();
     private PowerManager power;
@@ -19,31 +20,30 @@ public class PanelService extends Service {
     private MotionCamera camera;
     private boolean ready, stopped;
     private long ignoreMotionUntil;
-    private long lastMotion, lastInteraction, sleepAt;
+    private long lastMotion;
 
     private final Runnable sleep = () -> {
         if (!ready || !power.isInteractive()) return;
         DevicePolicyManager policy = getSystemService(DevicePolicyManager.class);
-        if (!policy.isAdminActive(new ComponentName(this, ScreenAdmin.class))) return;
+        if (!policy.isAdminActive(new ComponentName(this, ScreenAdmin.class))) {
+            timer.disable();
+            return;
+        }
         ignoreMotionUntil = SystemClock.elapsedRealtime() + 1800;
         Log.i("KabinetPanel", "Turning screen off");
         policy.lockNow();
     };
 
     private void resetTimer() {
-        activeSince = SystemClock.elapsedRealtime();
+        timer.interact();
         scheduleSleep();
     }
 
     private void scheduleSleep() {
-        main.removeCallbacks(sleep);
-        sleepAt = 0;
         boolean awake = power.isInteractive();
         camera.setSensitivity(awake ? PanelSettings.Sensitivity.NORMAL : settings.sensitivity());
-        if (ready && awake) {
-            sleepAt = Math.max(activeSince + settings.idleSeconds() * 1000L, holdUntil);
-            main.postDelayed(sleep, Math.max(0, sleepAt - SystemClock.elapsedRealtime()));
-        }
+        if (ready && awake) timer.configure(settings.idleSeconds() * 1000L, holdUntil, settings.smoothSleep(), sleep);
+        else timer.disable();
     }
 
     private final BroadcastReceiver display = new BroadcastReceiver() {
@@ -76,6 +76,7 @@ public class PanelService extends Service {
     @Override public void onCreate() {
         super.onCreate();
         settings = new PanelSettings(this);
+        timer = ((PanelApplication) getApplication()).screenTimer;
         NotificationManager notifications = getSystemService(NotificationManager.class);
         notifications.createNotificationChannel(new NotificationChannel("panel", "Датчик движения",
                 NotificationManager.IMPORTANCE_LOW));
@@ -129,7 +130,7 @@ public class PanelService extends Service {
     private void publishDisplay() {
         if (mqtt == null) return;
         mqtt.state("screen", power.isInteractive() ? "ON" : "OFF");
-        mqtt.state("brightness", String.valueOf(settings.brightness()));
+        if (!settings.systemBrightness()) mqtt.state("brightness", String.valueOf(settings.brightness()));
     }
 
     private void command(String command, String payload) {
@@ -144,6 +145,7 @@ public class PanelService extends Service {
                 }
                 return;
             case "brightness":
+                if (settings.systemBrightness()) return;
                 int percent;
                 try { percent = Integer.parseInt(payload); }
                 catch (NumberFormatException e) { return; }
@@ -171,13 +173,13 @@ public class PanelService extends Service {
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int id) {
-        lastInteraction = SystemClock.elapsedRealtime();
         resetTimer();
         return START_NOT_STICKY;
     }
 
     @Override public void onDestroy() {
         stopped = true;
+        timer.disable();
         if (mqtt != null) mqtt.close();
         unregisterReceiver(display);
         main.removeCallbacksAndMessages(null);
@@ -188,13 +190,13 @@ public class PanelService extends Service {
     @Override protected void dump(java.io.FileDescriptor fd, java.io.PrintWriter out, String[] args) {
         long now = SystemClock.elapsedRealtime();
         out.println("Idle time (s): " + settings.idleSeconds());
-        out.println("Display profile: " + (settings.night() ? "night" : "day") + ", " + settings.brightness() + "%");
+        out.println("Display profile: " + (settings.night() ? "night" : "day") + ", " + (settings.systemBrightness() ? "Android" : settings.brightness() + "%"));
         out.println("MQTT: " + (mqtt == null ? "disabled" : mqtt.status + ", " + mqtt.base));
         out.println("Wake sensitivity: " + settings.sensitivity());
         out.println("Camera ready: " + ready);
         out.println(camera.diagnostics());
         out.println("Last motion (ms ago): " + (lastMotion == 0 ? "none" : now - lastMotion));
-        out.println("Last open/touch (ms ago): " + (now - lastInteraction));
+        long sleepAt = timer.deadline();
         out.println("Screen-off timer (ms remaining): " + (sleepAt == 0 ? "inactive" : sleepAt - now));
     }
 

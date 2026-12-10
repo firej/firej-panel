@@ -121,14 +121,21 @@ final class PanelMqtt implements MqttCallback {
         entity("switch", "screen", "Экран", new JSONObject().put("command_topic", base + "/set/screen"));
         entity("sensor", "battery", "Заряд", new JSONObject().put("unit_of_measurement", "%").put("device_class", "battery"));
         entity("binary_sensor", "plugged", "Внешнее питание", new JSONObject().put("device_class", "plug"));
+        String brightnessControl = base + "/brightness_control";
+        publish(brightnessControl, settings.systemBrightness() ? "offline" : "online");
+        JSONArray availability = new JSONArray()
+                .put(new JSONObject().put("topic", base + "/availability"))
+                .put(new JSONObject().put("topic", brightnessControl));
         entity("number", "brightness", "Яркость", new JSONObject().put("min", 1).put("max", 100)
-                .put("unit_of_measurement", "%").put("command_topic", base + "/set/brightness"));
+                .put("unit_of_measurement", "%").put("command_topic", base + "/set/brightness")
+                .put("availability_mode", "all").put("availability", availability));
         entity("button", "reload", "Обновить страницу", new JSONObject().put("command_topic", base + "/set/reload"));
     }
     private void entity(String component, String key, String name, JSONObject config) throws Exception {
-        config.put("name", name).put("unique_id", id + "_" + key).put("availability_topic", base + "/availability")
+        config.put("name", name).put("unique_id", id + "_" + key)
                 .put("device", new JSONObject().put("identifiers", new JSONArray().put(id))
                         .put("name", "firej-panel").put("model", android.os.Build.MODEL));
+        if (!config.has("availability")) config.put("availability_topic", base + "/availability");
         if (!"button".equals(component)) config.put("state_topic", base + "/" + key);
         publish("homeassistant/" + component + "/" + id + "/" + key + "/config", config.toString());
     }
