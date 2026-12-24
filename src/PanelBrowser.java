@@ -63,7 +63,22 @@ final class PanelBrowser extends WebViewClient {
         failed = false;
         web.loadUrl(url);
     }
-    void reload() { load(target); }
+    void reload() {
+        // Home Assistant can change the current URL without starting a new page load.
+        String current = web.getUrl();
+        if (current == null || !allowed(Uri.parse(current))) {
+            load(target);
+            return;
+        }
+        if (failed) {
+            load(current);
+            return;
+        }
+        main.removeCallbacks(retry);
+        delay = 3000;
+        target = current;
+        web.reload();
+    }
 
     @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
         return !allowed(request.getUrl());

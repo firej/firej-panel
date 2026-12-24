@@ -9,7 +9,7 @@ final class ScreenTimer {
     private final Handler main = new Handler();
     private Display display;
     private Runnable lock;
-    private long activeSince, idleMs, holdUntil, fadeAt, sleepAt;
+    private long activeSince, idleMs, holdUntil, noticeUntil, fadeAt, sleepAt;
     private boolean smooth, fading;
     private final Runnable beginFade = () -> {
         fading = true;
@@ -37,6 +37,13 @@ final class ScreenTimer {
 
     long deadline() { return sleepAt; }
 
+    void holdForNotice(long until) {
+        if (noticeUntil == until) return;
+        boolean expired = until == 0 && noticeUntil <= SystemClock.elapsedRealtime();
+        noticeUntil = until;
+        if (!expired) schedule();
+    }
+
     void disable() {
         lock = null;
         schedule();
@@ -51,9 +58,10 @@ final class ScreenTimer {
         }
         if (lock == null) return;
         long now = SystemClock.elapsedRealtime();
-        sleepAt = Math.max(activeSince + idleMs, holdUntil);
-        // Keep short timers usable and a temporary MQTT page readable for its entire hold.
-        fadeAt = Math.max(holdUntil, sleepAt - Math.min(2000L, idleMs / 2));
+        long readableUntil = Math.max(holdUntil, noticeUntil);
+        sleepAt = Math.max(activeSince + idleMs, readableUntil);
+        // Keep short timers usable and preserve the full MQTT page and notice durations.
+        fadeAt = Math.max(readableUntil, sleepAt - Math.min(2000L, idleMs / 2));
         if (smooth && fadeAt < sleepAt && now < sleepAt)
             main.postDelayed(beginFade, Math.max(0, fadeAt - now));
         main.postDelayed(lock, Math.max(0, sleepAt - now));

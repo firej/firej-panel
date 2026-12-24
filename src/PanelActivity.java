@@ -9,6 +9,7 @@ import android.content.Context;
 import android.content.IntentFilter;
 import android.content.BroadcastReceiver;
 import android.os.Handler;
+import android.os.SystemClock;
 import android.widget.TextView;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
@@ -22,12 +23,16 @@ import android.view.WindowManager;
 import android.webkit.WebView;
 
 public class PanelActivity extends Activity {
+    private static final int SETTINGS_REQUEST = 2;
     private PanelSettings settings;
     private Uri startPage;
     private WebView web;
     private PanelBrowser browser;
     private ScreenDimmer dimmer;
     private ScreenTimer timer;
+    private PanelApplication app;
+    private View noticeBanner;
+    private final Runnable expireNotice = this::renderNotice;
     private final Handler main = new Handler();
     private boolean temporaryPage;
     private final Runnable goHome = () -> {
@@ -38,6 +43,7 @@ public class PanelActivity extends Activity {
         @Override public void onReceive(Context context, Intent intent) {
             dimmer.applyBrightness();
             if (!PanelService.UPDATE.equals(intent.getAction())) return;
+            if (intent.getBooleanExtra("notice", false)) renderNotice();
             if (intent.getBooleanExtra("reload", false)) browser.reload();
             String url = intent.getStringExtra("page");
             if (url != null && browser.allowed(Uri.parse(url))) {
@@ -65,7 +71,8 @@ public class PanelActivity extends Activity {
         web.getSettings().setAllowFileAccess(false);
         web.getSettings().setAllowContentAccess(false);
         FrameLayout panel = new FrameLayout(this);
-        timer = ((PanelApplication) getApplication()).screenTimer;
+        app = (PanelApplication) getApplication();
+        timer = app.screenTimer;
         dimmer = new ScreenDimmer(getWindow(), panel, settings);
         panel.addView(web);
         TextView status = new TextView(this);
@@ -88,16 +95,45 @@ public class PanelActivity extends Activity {
         button.setBackgroundResource(R.drawable.settings_button);
         button.setOnClickListener(v -> {
             stopMonitoring();
-            startActivity(new Intent(this, SettingsActivity.class));
+            startActivityForResult(new Intent(this, SettingsActivity.class), SETTINGS_REQUEST);
         });
         int size = dp(48);
         FrameLayout.LayoutParams position = new FrameLayout.LayoutParams(size, size, Gravity.END | Gravity.BOTTOM);
         position.setMarginEnd(dp(8));
         position.bottomMargin = dp(8);
         panel.addView(button, position);
+        noticeBanner = getLayoutInflater().inflate(R.layout.notice, panel, false);
+        noticeBanner.findViewById(R.id.notice_close).setOnClickListener(v -> {
+            app.setNotice(null);
+            renderNotice();
+        });
+        panel.addView(noticeBanner);
         setContentView(panel);
         if (state == null || state.getBoolean("temporary") || !startPage.toString().equals(state.getString("startPage"))
                 || web.restoreState(state) == null) web.loadUrl(startPage.toString());
+    }
+
+    private void renderNotice() {
+        main.removeCallbacks(expireNotice);
+        PanelNotice notice = app.notice();
+        long now = SystemClock.elapsedRealtime();
+        if (notice == null || notice.expiresAt <= now) {
+            if (notice != null) app.setNotice(null);
+            noticeBanner.setVisibility(View.GONE);
+            return;
+        }
+        TextView title = noticeBanner.findViewById(R.id.notice_title);
+        TextView message = noticeBanner.findViewById(R.id.notice_message);
+        title.setText(notice.title);
+        title.setVisibility(notice.title.isEmpty() ? View.GONE : View.VISIBLE);
+        message.setText(notice.message);
+        noticeBanner.setVisibility(View.VISIBLE);
+        main.postDelayed(expireNotice, notice.expiresAt - now);
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == SETTINGS_REQUEST && resultCode == RESULT_OK) browser.reload();
     }
 
     private int dp(int value) {
@@ -118,6 +154,7 @@ public class PanelActivity extends Activity {
         super.onResume();
         timer.interact();
         timer.observe(dimmer);
+        renderNotice();
         String url = settings.startUrl();
         if (!url.equals(startPage.toString())) {
             startPage = Uri.parse(url);

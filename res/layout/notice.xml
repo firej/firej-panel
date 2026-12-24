@@ -1,0 +1,24 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content" android:layout_height="wrap_content"
+    android:layout_gravity="top|center_horizontal" android:layout_margin="16dp"
+    android:background="@drawable/notice_background" android:elevation="10dp"
+    android:gravity="center_vertical" android:paddingStart="20dp" android:paddingEnd="8dp"
+    android:paddingTop="14dp" android:paddingBottom="14dp" android:orientation="horizontal"
+    android:clickable="true" android:accessibilityLiveRegion="polite" android:visibility="gone">
+    <ImageView android:layout_width="32dp" android:layout_height="32dp"
+        android:src="@drawable/notice_icon" android:importantForAccessibility="no"/>
+    <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+        android:layout_marginStart="16dp" android:layout_marginEnd="12dp" android:orientation="vertical">
+        <TextView android:id="@+id/notice_title" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:maxWidth="520dp" android:maxLines="1"
+            android:ellipsize="end" android:textSize="17sp" android:textColor="#8DE1FF"
+            android:fontFamily="sans-serif-medium" android:layout_marginBottom="3dp"/>
+        <TextView android:id="@+id/notice_message" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:maxWidth="520dp" android:maxLines="4"
+            android:ellipsize="end" android:textSize="23sp" android:textColor="#FFFFFF"/>
+    </LinearLayout>
+    <Button android:id="@+id/notice_close" style="?android:attr/borderlessButtonStyle"
+        android:layout_width="48dp" android:layout_height="48dp" android:padding="0dp"
+        android:text="×" android:textSize="28sp" android:textColor="#D3E5F0"
+        android:contentDescription="Закрыть уведомление"/>
+</LinearLayout>

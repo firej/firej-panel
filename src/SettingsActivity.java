@@ -58,6 +58,10 @@ public class SettingsActivity extends Activity {
         bindGroup(R.id.mqtt, R.id.mqtt_fields);
         bindTime(true);
         bindTime(false);
+        findViewById(R.id.reload).setOnClickListener(v -> {
+            setResult(RESULT_OK);
+            finish();
+        });
         findViewById(R.id.cancel).setOnClickListener(v -> finish());
         findViewById(R.id.save).setOnClickListener(v -> save());
     }

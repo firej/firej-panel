@@ -12,6 +12,7 @@ public class PanelService extends Service {
     private PanelMqtt mqtt;
     private boolean night;
     private long holdUntil;
+    private PanelApplication panel;
     private ScreenTimer timer;
     private PanelSettings settings;
     private final Handler main = new Handler();
@@ -66,6 +67,7 @@ public class PanelService extends Service {
                 }
                 return;
             }
+            if (Intent.ACTION_SCREEN_OFF.equals(action)) panel.setNotice(null);
             publishDisplay();
             ignoreMotionUntil = SystemClock.elapsedRealtime() + 1800;
             resetTimer();
@@ -76,7 +78,8 @@ public class PanelService extends Service {
     @Override public void onCreate() {
         super.onCreate();
         settings = new PanelSettings(this);
-        timer = ((PanelApplication) getApplication()).screenTimer;
+        panel = (PanelApplication) getApplication();
+        timer = panel.screenTimer;
         NotificationManager notifications = getSystemService(NotificationManager.class);
         notifications.createNotificationChannel(new NotificationChannel("panel", "Датчик движения",
                 NotificationManager.IMPORTANCE_LOW));
@@ -157,6 +160,13 @@ public class PanelService extends Service {
                 if (!"PRESS".equals(payload)) return;
                 update.putExtra("reload", true);
                 break;
+            case "notify":
+                PanelNotice notice = PanelNotice.parse(payload, SystemClock.elapsedRealtime());
+                if (notice == null) return;
+                panel.setNotice(notice);
+                wake();
+                update.putExtra("notice", true);
+                break;
             case "page":
                 // Accept dashboard paths only. The WebView also checks the final HTTPS origin.
                 if (!payload.startsWith("/") || payload.startsWith("//") || payload.contains("\\")) return;
@@ -180,6 +190,7 @@ public class PanelService extends Service {
     @Override public void onDestroy() {
         stopped = true;
         timer.disable();
+        panel.setNotice(null);
         if (mqtt != null) mqtt.close();
         unregisterReceiver(display);
         main.removeCallbacksAndMessages(null);
