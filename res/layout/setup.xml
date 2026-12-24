@@ -1,0 +1,20 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="#101B23" android:fillViewport="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:gravity="center" android:padding="32dp">
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="firej-panel" android:textColor="#8DE1FF" android:textSize="32sp"
+            android:fontFamily="sans-serif-medium"/>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="16dp" android:textSize="18sp" android:gravity="center"
+            android:text="Введите адрес панели Home Assistant" android:labelFor="@+id/setup_url"/>
+        <EditText android:id="@id/setup_url" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="16dp"
+            android:hint="https://ha.example.org/dashboard" android:gravity="center"
+            android:singleLine="true" android:inputType="textUri" android:imeOptions="actionDone"/>
+        <Button android:id="@+id/open_panel" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:layout_marginTop="16dp"
+            android:text="Открыть панель" android:textAllCaps="false"/>
+    </LinearLayout>
+</ScrollView>

@@ -111,7 +111,8 @@ final class PanelMqtt implements MqttCallback {
     void state(String name, String value) {
         execute(() -> {
             String previous = states.put(name, value);
-            if (!value.equals(previous) && client != null && client.isConnected()) {
+            // Each confirmed wake is useful to MQTT listeners, even for consecutive camera events.
+            if (("wake_reason".equals(name) || !value.equals(previous)) && client != null && client.isConnected()) {
                 try { publish(base + "/" + name, value); }
                 catch (MqttException e) { Log.w("KabinetPanel", "MQTT state delivery failed"); }
             }
@@ -120,6 +121,11 @@ final class PanelMqtt implements MqttCallback {
     private void discovery() throws Exception {
         entity("switch", "screen", "Экран", new JSONObject().put("command_topic", base + "/set/screen"));
         entity("sensor", "battery", "Заряд", new JSONObject().put("unit_of_measurement", "%").put("device_class", "battery"));
+        entity("sensor", "temperature", "Температура батареи", new JSONObject()
+                .put("unit_of_measurement", "°C").put("device_class", "temperature")
+                .put("state_class", "measurement").put("entity_category", "diagnostic"));
+        entity("sensor", "wake_reason", "Причина пробуждения", new JSONObject()
+                .put("icon", "mdi:motion-sensor").put("entity_category", "diagnostic"));
         entity("binary_sensor", "plugged", "Внешнее питание", new JSONObject().put("device_class", "plug"));
         String brightnessControl = base + "/brightness_control";
         publish(brightnessControl, settings.systemBrightness() ? "offline" : "online");

@@ -6,7 +6,8 @@ import android.content.Intent;
 
 public class BootReceiver extends BroadcastReceiver {
     @Override public void onReceive(Context context, Intent intent) {
-        if (Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction()) && new PanelSettings(context).boot()) {
+        PanelSettings settings = new PanelSettings(context);
+        if (Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction()) && settings.boot() && !settings.startUrl().isEmpty()) {
             context.startActivity(new Intent(context, PanelActivity.class)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP));
         }

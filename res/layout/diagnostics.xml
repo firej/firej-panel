@@ -1,0 +1,27 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="#101B23" android:fillViewport="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="24dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:gravity="center_vertical">
+            <TextView android:layout_width="0dp" android:layout_height="wrap_content"
+                android:layout_weight="1" android:text="Диагностика" android:textSize="26sp"
+                android:textColor="#FFFFFF" android:fontFamily="sans-serif-medium"/>
+            <Button android:id="@+id/done" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="К настройкам" android:textAllCaps="false"/>
+        </LinearLayout>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="Камера и MQTT приостановлены. Показано их состояние при входе в настройки."
+            android:textSize="15sp" android:textColor="#AAC3D3" android:layout_marginBottom="22dp"/>
+        <LinearLayout android:id="@+id/columns" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:orientation="vertical">
+            <LinearLayout android:id="@+id/readings" style="@style/DiagnosticCard">
+                <TextView style="@style/DiagnosticTitle" android:text="Состояние панели"/>
+            </LinearLayout>
+            <LinearLayout android:id="@+id/history" style="@style/DiagnosticCard">
+                <TextView style="@style/DiagnosticTitle" android:text="Последние пробуждения"/>
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

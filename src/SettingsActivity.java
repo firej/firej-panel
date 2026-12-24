@@ -1,7 +1,9 @@
 package org.firej.kabinet;
 
 import android.app.Activity;
+import android.app.KeyguardManager;
 import android.app.TimePickerDialog;
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowManager;
@@ -9,7 +11,6 @@ import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.RadioGroup;
-import java.net.URI;
 import java.util.Locale;
 
 public class SettingsActivity extends Activity {
@@ -23,6 +24,7 @@ public class SettingsActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        setShowWhenLocked(!getSystemService(KeyguardManager.class).isKeyguardSecure());
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         setContentView(R.layout.settings);
         settings = new PanelSettings(this);
@@ -58,6 +60,8 @@ public class SettingsActivity extends Activity {
         bindGroup(R.id.mqtt, R.id.mqtt_fields);
         bindTime(true);
         bindTime(false);
+        findViewById(R.id.diagnostics).setOnClickListener(v ->
+                startActivity(new Intent(this, DiagnosticsActivity.class)));
         findViewById(R.id.reload).setOnClickListener(v -> {
             setResult(RESULT_OK);
             finish();
@@ -113,11 +117,7 @@ public class SettingsActivity extends Activity {
 
     private void save() {
         String url = text(R.id.start_url);
-        try {
-            URI uri = URI.create(url);
-            if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null
-                    || uri.getUserInfo() != null || uri.getPort() > 65535) throw new IllegalArgumentException();
-        } catch (IllegalArgumentException e) {
+        if (!PanelSettings.validUrl(url)) {
             error(R.id.start_url, "Введите полный HTTPS-адрес");
             return;
         }

@@ -11,6 +11,7 @@ import android.content.BroadcastReceiver;
 import android.os.Handler;
 import android.os.SystemClock;
 import android.widget.TextView;
+import android.widget.EditText;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.net.Uri;
@@ -64,17 +65,27 @@ public class PanelActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         immersive();
         settings = new PanelSettings(this);
+        if (settings.startUrl().isEmpty()) {
+            setContentView(R.layout.setup);
+            EditText field = findViewById(R.id.setup_url);
+            findViewById(R.id.open_panel).setOnClickListener(v -> {
+                String url = field.getText().toString().trim();
+                if (!PanelSettings.validUrl(url)) {
+                    field.setError("Введите полный HTTPS-адрес");
+                    field.requestFocus();
+                    return;
+                }
+                settings.setStartUrl(url);
+                recreate();
+            });
+            return;
+        }
         startPage = Uri.parse(settings.startUrl());
-        web = new WebView(this);
-        web.getSettings().setJavaScriptEnabled(true);
-        web.getSettings().setDomStorageEnabled(true);
-        web.getSettings().setAllowFileAccess(false);
-        web.getSettings().setAllowContentAccess(false);
         FrameLayout panel = new FrameLayout(this);
         app = (PanelApplication) getApplication();
         timer = app.screenTimer;
         dimmer = new ScreenDimmer(getWindow(), panel, settings);
-        panel.addView(web);
+        createWebView(panel);
         TextView status = new TextView(this);
         status.setText("Жду Home Assistant…");
         status.setContentDescription("Жду Home Assistant");
@@ -83,7 +94,7 @@ public class PanelActivity extends Activity {
         status.setTextColor(0xFFFFFFFF);
         status.setVisibility(View.GONE);
         panel.addView(status, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
-        browser = new PanelBrowser(web, status, startPage.toString());
+        browser = new PanelBrowser(web, status, startPage.toString(), () -> createWebView(panel));
         IntentFilter filter = new IntentFilter(PanelService.UPDATE);
         filter.addAction(Intent.ACTION_TIME_TICK);
         filter.addAction(Intent.ACTION_TIME_CHANGED);
@@ -94,6 +105,9 @@ public class PanelActivity extends Activity {
         button.setImageResource(R.drawable.settings_icon);
         button.setBackgroundResource(R.drawable.settings_button);
         button.setOnClickListener(v -> {
+            app.browserStatus = browser.waitingForServer() ? "Ожидание сервера" : "Страница открыта";
+            app.rendererRestarts = browser.rendererRestarts();
+            app.cameraStatus = app.mqttStatus = null;
             stopMonitoring();
             startActivityForResult(new Intent(this, SettingsActivity.class), SETTINGS_REQUEST);
         });
@@ -110,7 +124,21 @@ public class PanelActivity extends Activity {
         panel.addView(noticeBanner);
         setContentView(panel);
         if (state == null || state.getBoolean("temporary") || !startPage.toString().equals(state.getString("startPage"))
-                || web.restoreState(state) == null) web.loadUrl(startPage.toString());
+                || web.restoreState(state) == null) browser.load(startPage.toString());
+    }
+
+    private WebView createWebView(FrameLayout panel) {
+        if (web != null) {
+            panel.removeView(web);
+            web.destroy();
+        }
+        web = new WebView(this);
+        web.getSettings().setJavaScriptEnabled(true);
+        web.getSettings().setDomStorageEnabled(true);
+        web.getSettings().setAllowFileAccess(false);
+        web.getSettings().setAllowContentAccess(false);
+        panel.addView(web, 0);
+        return web;
     }
 
     private void renderNotice() {
@@ -152,6 +180,7 @@ public class PanelActivity extends Activity {
 
     @Override public void onResume() {
         super.onResume();
+        if (web == null) return;
         timer.interact();
         timer.observe(dimmer);
         renderNotice();
@@ -193,8 +222,10 @@ public class PanelActivity extends Activity {
     }
 
     @Override protected void onPause() {
-        timer.observe(null);
-        dimmer.pause();
+        if (timer != null) {
+            timer.observe(null);
+            dimmer.pause();
+        }
         super.onPause();
     }
 
@@ -209,30 +240,35 @@ public class PanelActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
-        if (web.canGoBack()) web.goBack();
+        if (web != null && web.canGoBack()) web.goBack();
         else { stopMonitoring(); super.onBackPressed(); }
     }
 
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
+        if (web == null) return;
         state.putString("startPage", startPage.toString());
         state.putBoolean("temporary", temporaryPage);
         web.saveState(state);
     }
     @Override public void dump(String prefix, java.io.FileDescriptor fd, java.io.PrintWriter out, String[] args) {
         super.dump(prefix, fd, out, args);
+        if (web == null) return;
         Uri page = Uri.parse(web.getUrl() == null ? "" : web.getUrl());
         out.println(prefix + "Panel path: " + page.getPath());
         out.println(prefix + "Temporary page: " + temporaryPage);
         out.println(prefix + "Waiting for Home Assistant: " + browser.waitingForServer());
+        out.println(prefix + "WebView restarts: " + browser.rendererRestarts());
     }
 
     @Override protected void onDestroy() {
-        unregisterReceiver(update);
         main.removeCallbacksAndMessages(null);
-        browser.close();
-        ((android.view.ViewGroup) web.getParent()).removeView(web);
-        web.destroy();
+        if (web != null) {
+            unregisterReceiver(update);
+            browser.close();
+            ((android.view.ViewGroup) web.getParent()).removeView(web);
+            web.destroy();
+        }
         super.onDestroy();
     }
 }

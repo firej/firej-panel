@@ -1,0 +1,18 @@
+<resources>
+    <style name="DiagnosticCard">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:background">@drawable/notice_background</item>
+        <item name="android:padding">22dp</item>
+        <item name="android:layout_marginBottom">16dp</item>
+    </style>
+    <style name="DiagnosticTitle">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textSize">20sp</item>
+        <item name="android:textColor">#8DE1FF</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:layout_marginBottom">10dp</item>
+    </style>
+</resources>

@@ -56,6 +56,8 @@ public class PanelService extends Service {
                     int scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 0);
                     if (level >= 0 && scale > 0) mqtt.state("battery", String.valueOf(Math.round(level * 100f / scale)));
                     mqtt.state("plugged", intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0 ? "ON" : "OFF");
+                    int temperature = intent.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Integer.MIN_VALUE);
+                    if (temperature != Integer.MIN_VALUE) mqtt.state("temperature", String.valueOf(temperature / 10f));
                 }
                 return;
             }
@@ -67,7 +69,14 @@ public class PanelService extends Service {
                 }
                 return;
             }
-            if (Intent.ACTION_SCREEN_OFF.equals(action)) panel.setNotice(null);
+            long now = SystemClock.elapsedRealtime();
+            if (Intent.ACTION_SCREEN_OFF.equals(action)) {
+                panel.setNotice(null);
+                panel.wakes.screenOff(now);
+            } else {
+                WakeHistory.Entry event = panel.wakes.screenOn(now, System.currentTimeMillis());
+                if (mqtt != null) mqtt.state("wake_reason", event.cause.key);
+            }
             publishDisplay();
             ignoreMotionUntil = SystemClock.elapsedRealtime() + 1800;
             resetTimer();
@@ -101,6 +110,7 @@ public class PanelService extends Service {
         if (settings.mqttEnabled()) {
             mqtt = new PanelMqtt(this, settings, (command, payload) -> main.post(() -> command(command, payload)));
             publishDisplay();
+            if (panel.wakes.latest() != null) mqtt.state("wake_reason", panel.wakes.latest().cause.key);
         }
         registerReceiver(display, filter);
         camera = new MotionCamera(new MotionCamera.Listener() {
@@ -116,12 +126,13 @@ public class PanelService extends Service {
         if (stopped || !ready || SystemClock.elapsedRealtime() < ignoreMotionUntil) return;
         lastMotion = SystemClock.elapsedRealtime();
         if (!power.isInteractive()) Log.i("KabinetPanel", "Camera motion: waking screen");
-        wake();
+        wake(WakeHistory.Cause.CAMERA);
     }
 
     @SuppressWarnings("deprecation")
-    private void wake() {
+    private void wake(WakeHistory.Cause cause) {
         if (!power.isInteractive()) {
+            panel.wakes.requested(cause, SystemClock.elapsedRealtime());
             power.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP,
                     "KabinetPanel:approach").acquire(2500);
             startActivity(new Intent(this, PanelActivity.class)
@@ -141,7 +152,7 @@ public class PanelService extends Service {
         Intent update = new Intent(UPDATE).setPackage(getPackageName());
         switch (command) {
             case "screen":
-                if ("ON".equals(payload)) wake();
+                if ("ON".equals(payload)) wake(WakeHistory.Cause.SCREEN);
                 if ("OFF".equals(payload)) {
                     holdUntil = 0;
                     sleep.run();
@@ -164,7 +175,7 @@ public class PanelService extends Service {
                 PanelNotice notice = PanelNotice.parse(payload, SystemClock.elapsedRealtime());
                 if (notice == null) return;
                 panel.setNotice(notice);
-                wake();
+                wake(WakeHistory.Cause.NOTIFY);
                 update.putExtra("notice", true);
                 break;
             case "page":
@@ -175,7 +186,7 @@ public class PanelService extends Service {
                     update.putExtra("page", url.toASCIIString());
                 } catch (IllegalArgumentException e) { return; }
                 holdUntil = SystemClock.elapsedRealtime() + 30000;
-                wake();
+                wake(WakeHistory.Cause.PAGE);
                 break;
             default: return;
         }
@@ -189,6 +200,10 @@ public class PanelService extends Service {
 
     @Override public void onDestroy() {
         stopped = true;
+        panel.mqttStatus = mqtt == null ? "Выключен" : mqtt.status;
+        panel.cameraStatus = ready ? "Получает кадры" : "Ожидание кадров";
+        panel.cameraRetries += camera.retries();
+        panel.wakes.stop();
         timer.disable();
         panel.setNotice(null);
         if (mqtt != null) mqtt.close();
@@ -207,6 +222,8 @@ public class PanelService extends Service {
         out.println("Camera ready: " + ready);
         out.println(camera.diagnostics());
         out.println("Last motion (ms ago): " + (lastMotion == 0 ? "none" : now - lastMotion));
+        WakeHistory.Entry wake = panel.wakes.latest();
+        out.println("Last wake: " + (wake == null ? "none" : wake.cause.key));
         long sleepAt = timer.deadline();
         out.println("Screen-off timer (ms remaining): " + (sleepAt == 0 ? "inactive" : sleepAt - now));
     }

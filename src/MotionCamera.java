@@ -18,13 +18,18 @@ final class MotionCamera {
     private final Listener listener;
     private final HandlerThread thread = new HandlerThread("FrontCamera");
     private final Handler handler;
+    private static final long FRAME_TIMEOUT_MS = 10000;
+    private final Runnable watchdog = this::checkFrames;
+    private final Runnable reopen = this::open;
     private Camera camera;
     private SurfaceTexture texture;
     private final int[] previous = new int[32 * 24];
     private final int[] delta = new int[32 * 24];
     private final int[] rowSteps = new int[32];
     private volatile int changedPatches, rowFlicker;
-    private long lastSample, lastMotion;
+    private volatile long lastSample;
+    private volatile int retries;
+    private long lastMotion;
     private boolean haveSample, previousMovement;
     private volatile boolean closed;
     private volatile PanelSettings.Sensitivity sensitivity = PanelSettings.Sensitivity.NORMAL;
@@ -37,7 +42,7 @@ final class MotionCamera {
         this.listener = listener;
         thread.start();
         handler = new Handler(thread.getLooper());
-        handler.post(this::open);
+        handler.post(reopen);
     }
 
     private void open() {
@@ -65,13 +70,14 @@ final class MotionCamera {
             camera.setPreviewTexture(texture);
             haveSample = false;
             previousMovement = false;
+            lastSample = SystemClock.elapsedRealtime();
             camera.setErrorCallback((error, source) -> {
                 if (source == camera) retry(new IllegalStateException("Camera error " + error));
             });
             camera.setPreviewCallbackWithBuffer((frame, source) -> {
                 if (source != camera || frame == null) return;
                 long now = SystemClock.elapsedRealtime();
-                if (now - lastSample >= 200) {
+                if (!haveSample || now - lastSample >= 200) {
                     int changed = countChanges(frame, width, height);
                     PanelSettings.Sensitivity level = sensitivity;
                     boolean moving = changed >= level.movingPatches;
@@ -92,6 +98,7 @@ final class MotionCamera {
             });
             for (int i = 0; i < 3; i++) camera.addCallbackBuffer(new byte[width * height * 3 / 2]);
             camera.startPreview();
+            handler.postDelayed(watchdog, FRAME_TIMEOUT_MS);
             Log.i("KabinetPanel", "Front preview " + width + "x" + height);
         } catch (IOException | RuntimeException e) {
             retry(e);
@@ -134,22 +141,37 @@ final class MotionCamera {
         return changed;
     }
 
+    // Some drivers stop delivering preview buffers without an error callback.
+    private void checkFrames() {
+        if (closed || camera == null) return;
+        long remaining = FRAME_TIMEOUT_MS - (SystemClock.elapsedRealtime() - lastSample);
+        if (remaining > 0) handler.postDelayed(watchdog, remaining);
+        else retry(new IllegalStateException("No camera frames for 10 seconds"));
+    }
+
+    int retries() { return retries; }
+
     String diagnostics() {
-        return "Changed patches: " + changedPatches + ", row brightness shift: " + rowFlicker;
+        return "Changed patches: " + changedPatches + ", row brightness shift: " + rowFlicker
+                + ", camera retries: " + retries;
     }
 
     private void retry(Exception e) {
+        if (closed) return;
+        retries++;
         Log.w("KabinetPanel", "Camera unavailable. Retrying in five seconds", e);
         listener.onCameraReady(false);
         release();
-        if (!closed) handler.postDelayed(this::open, 5000);
+        if (!closed) handler.postDelayed(reopen, 5000);
     }
 
     private void release() {
+        handler.removeCallbacks(watchdog);
         if (camera != null) {
-            camera.setPreviewCallbackWithBuffer(null);
-            camera.release();
+            Camera old = camera;
             camera = null;
+            try { old.release(); }
+            catch (RuntimeException e) { Log.w("KabinetPanel", "Camera release failed", e); }
         }
         if (texture != null) {
             texture.release();

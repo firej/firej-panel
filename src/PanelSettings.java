@@ -2,9 +2,9 @@ package org.firej.kabinet;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import java.net.URI;
 
 final class PanelSettings {
-    static final String DEFAULT_URL = "https://home.firej.org/panel-kabinet/office";
     static final int DEFAULT_SECONDS = 60;
 
     enum Sensitivity {
@@ -21,7 +21,17 @@ final class PanelSettings {
     PanelSettings(Context context) {
         prefs = context.getSharedPreferences("panel", Context.MODE_PRIVATE);
     }
-    String startUrl() { return prefs.getString("url", DEFAULT_URL); }
+    String startUrl() { return prefs.getString("url", ""); }
+    void setStartUrl(String url) { prefs.edit().putString("url", url).apply(); }
+    static boolean validUrl(String url) {
+        try {
+            URI uri = URI.create(url);
+            return "https".equalsIgnoreCase(uri.getScheme()) && uri.getHost() != null
+                    && uri.getUserInfo() == null && uri.getPort() != 0 && uri.getPort() <= 65535;
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
     int seconds() { return prefs.getInt("seconds", DEFAULT_SECONDS); }
     Sensitivity sensitivity() {
         return Sensitivity.valueOf(prefs.getString("sensitivity", Sensitivity.NORMAL.name()));
